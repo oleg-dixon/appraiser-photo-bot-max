@@ -1,0 +1,70 @@
+# Секреты
+.env
+.env.*
+*.token
+!*.example
+
+# Python кэш
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Виртуальное окружение
+.venv/
+venv/
+env/
+ENV/
+
+# Логи (кроме монтируемых)
+logs/*
+!logs/.gitkeep
+temp/*
+!temp/.gitkeep
+documents/*
+!documents/.gitkeep
+
+# Системные файлы
+.DS_Store
+*.swp
+*.swo
+*~
+
+# IDE
+.vscode/
+.idea/
+*.code-workspace
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# Docker
+Dockerfile
+.dockerignore
+docker-compose.yml
+docker-compose.*.yml
+
+# Тесты
+tests/
+test_*.py
+
+# Документация
+docs/
+*.md
+!README.md
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+
+# Временные файлы разработки
+*.log
+*.tmp
+*.bak
+*.sqlite
+*.db

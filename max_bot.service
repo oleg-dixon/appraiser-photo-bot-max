@@ -1,0 +1,15 @@
+[Unit]
+Description=MAX Photo to Word Bot
+After=network.target
+
+[Service]
+Type=simple
+User=your_user
+WorkingDirectory=/path/to/appraiser-photo-bot-max
+EnvironmentFile=/path/to/appraiser-photo-bot-max/.env
+ExecStart=/usr/bin/python3 /path/to/appraiser-photo-bot-max/max_bot.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,328 @@
+.PHONY: help init venv install install-dev setup-env run bot clean lint format quick-check \
+        docker-build docker-run docker-clean docker-down docker-logs docker-shell \
+        version check check-python-version uv-install test
+
+# Цвета для вывода
+GREEN := \033[0;32m
+YELLOW := \033[1;33m
+RED := \033[0;31m
+CYAN := \033[0;36m
+NC := \033[0m # No Color
+
+# Переменные
+PYTHON := python3.12
+UV := uv
+PACKAGE_NAME := appraiser-photo-bot-max
+ENV_FILE := .env
+ENV_EXAMPLE := .env.example
+VENV_DIR = .venv
+BOT_SCRIPT := max_bot.py
+
+help: ## Показать это сообщение
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)🤖 ДОСТУПНЫЕ КОМАНДЫ ДЛЯ MAX БОТА$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo ""
+	@echo "$(GREEN)🚀 Быстрый старт:$(NC)"
+	@echo "  1. make venv                 # Создать виртуальное окружение"
+	@echo "  2. source .venv/bin/activate # Активировать venv"
+	@echo "  3. make install              # Установить зависимости"
+	@echo "  4. make setup-env            # Настроить .env файл"
+	@echo "  5. make bot                  # Запустить MAX бота"
+	@echo ""
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(GREEN)📦 Управление проектом:$(NC)"
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-20s$(NC) %s\n", $$1, $$2}'
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+
+# ===== УСТАНОВКА UV =====
+uv-install: ## Установить uv (если не установлен)
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)📦 УСТАНОВКА UV$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@if ! command -v $(UV) > /dev/null; then \
+		echo "$(YELLOW)Устанавливаю uv...$(NC)"; \
+		curl -LsSf https://astral.sh/uv/install.sh | sh; \
+		echo "$(GREEN)✅ uv установлен!$(NC)"; \
+	else \
+		echo "$(GREEN)✅ uv уже установлен$(NC)"; \
+	fi
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+
+# ===== ОСНОВНЫЕ КОМАНДЫ =====
+venv: check-python-version ## Создать виртуальное окружение через uv
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)🔧 СОЗДАНИЕ ВИРТУАЛЬНОГО ОКРУЖЕНИЯ$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@if [ ! -d ".venv" ]; then \
+		echo "$(YELLOW)Создаю виртуальное окружение через uv...$(NC)"; \
+		if command -v $(UV) > /dev/null; then \
+			$(UV) venv --python $(PYTHON) .venv; \
+		else \
+			echo "$(YELLOW)uv не найден, использую стандартный venv...$(NC)"; \
+			$(PYTHON) -m venv .venv; \
+		fi; \
+		echo "$(GREEN)✅ Виртуальное окружение создано в .venv$(NC)"; \
+		echo "$(YELLOW)Активируйте: source .venv/bin/activate$(NC)"; \
+	else \
+		echo "$(YELLOW)Виртуальное окружение уже существует в .venv$(NC)\n"; \
+		echo "$(YELLOW)Активируйте:$(NC)$(GREEN)source .venv/bin/activate$(NC)\n"; \
+	fi
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+
+check-python-version: ## Проверить версию Python
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)🐍 ПРОВЕРКА PYTHON$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@if command -v $(PYTHON) > /dev/null; then \
+		echo "$(GREEN)✅ $(PYTHON) найден: $$($(PYTHON) --version)$(NC)"; \
+	elif command -v python3.12 > /dev/null; then \
+		echo "$(YELLOW)⚠️ Использую python3.12 вместо $(PYTHON)$(NC)"; \
+		PYTHON := python3.12; \
+	elif command -v python3 > /dev/null; then \
+		echo "$(YELLOW)⚠️ Использую python3$(NC)"; \
+		PYTHON := python3; \
+	else \
+		echo "$(RED)❌ Python не найден! Установите Python 3.12$(NC)"; \
+		exit 1; \
+	fi
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+
+install: check-python-version ## Установить зависимости
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)📥 УСТАНОВКА ЗАВИСИМОСТЕЙ$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	
+	@if [ -z "$$VIRTUAL_ENV" ]; then \
+		echo "$(RED)❌ ОШИБКА: Виртуальное окружение не активировано!$(NC)"; \
+		echo ""; \
+		echo "$(YELLOW)Активируйте окружение:$(NC)"; \
+		echo "  $(GREEN)source .venv/bin/activate$(NC)"; \
+		echo ""; \
+		exit 1; \
+	fi
+	
+	@if command -v $(UV) > /dev/null; then \
+		echo "$(YELLOW)🔍 ПРОВЕРКА UV.LOCK$(NC)"; \
+		if [ -f "uv.lock" ]; then \
+			echo "$(GREEN)  ✓ uv.lock найден$(NC)"; \
+			echo "$(YELLOW)  Синхронизирую с существующим uv.lock...$(NC)"; \
+			$(UV) sync; \
+		else \
+			echo "$(YELLOW)  ⚠️ uv.lock не найден, создаю и синхронизирую...$(NC)"; \
+			$(UV) lock; \
+			$(UV) sync; \
+		fi; \
+		\
+		if [ $$? -eq 0 ]; then \
+			echo "$(GREEN)✅ Окружение успешно синхронизировано$(NC)"; \
+		else \
+			echo "$(RED)❌ Ошибка при синхронизации$(NC)"; \
+			exit 1; \
+		fi; \
+	else \
+		echo "$(YELLOW)uv не найден, использую pip...$(NC)"; \
+		$(VENV_DIR)/bin/python -m pip install -e .; \
+		echo "$(GREEN)✅ Зависимости установлены через pip$(NC)"; \
+	fi
+	
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n\n"
+	@printf "$(GREEN)📦 ЗАВИСИМОСТИ УСТАНОВЛЕНЫ!$(NC)\n"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+
+install-dev: ## Установить зависимости для разработки через uv
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)🛠️ УСТАНОВКА DEV-ЗАВИСИМОСТЕЙ$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@if command -v $(UV) > /dev/null && [ -f ".venv/bin/python" ]; then \
+		$(UV) pip install -e ".[dev]" -q; \
+	elif [ -n "$$VIRTUAL_ENV" ]; then \
+		echo "$(YELLOW)Использую pip из активного окружения...$(NC)"; \
+		pip install -e ".[dev]" -q; \
+	else \
+		echo "$(YELLOW)uv не найден, использую pip...$(NC)"; \
+		pip install -e ".[dev]"; \
+	fi
+	@echo "$(GREEN)✅ Dev-зависимости установлены$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+
+setup-env: ## Настроить файл окружения
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)⚙️ НАСТРОЙКА ОКРУЖЕНИЯ$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@if [ ! -f $(ENV_EXAMPLE) ]; then \
+		echo "$(RED)❌ Файл $(ENV_EXAMPLE) не найден!$(NC)"; \
+		exit 1; \
+	fi
+	@if [ ! -f $(ENV_FILE) ]; then \
+		echo "$(YELLOW)Создаю файл $(ENV_FILE) из примера...$(NC)"; \
+		cp $(ENV_EXAMPLE) $(ENV_FILE); \
+		echo "$(GREEN)✅ Файл $(ENV_FILE) создан. Отредактируйте его.$(NC)"; \
+		echo "$(YELLOW)⚠️ Не забудьте добавить MAX_BOT_TOKEN!$(NC)"; \
+	else \
+		echo "$(YELLOW)Файл $(ENV_FILE) уже существует.$(NC)"; \
+	fi
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+
+run: ## Запустить MAX бота
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)🤖 ЗАПУСК MAX БОТА$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@if command -v $(UV) > /dev/null && [ -f ".venv/bin/python" ]; then \
+		$(UV) run python $(BOT_SCRIPT); \
+	else \
+		python $(BOT_SCRIPT); \
+	fi
+
+bot: setup-env run ## Запустить MAX бота с проверкой окружения
+
+# ===== ТЕСТИРОВАНИЕ =====
+test: ## Запустить тесты
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)🧪 ЗАПУСК ТЕСТОВ$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@pytest tests/ -v --cov=appraiser_photo_bot_max --cov-report=term
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+
+# ===== ОЧИСТКА =====
+clean: ## Очистить временные файлы
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)🧹 ОЧИСТКА ПРОЕКТА$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	
+	# Очистка только Python кэша, без удаления директорий
+	@printf "$(YELLOW)Очистка кэша Python...$(NC)\n"
+	@find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+	@find . -type f -name "*.pyc" -delete 2>/dev/null || true
+	@rm -rf .ruff_cache .pytest_cache .coverage htmlcov 2>/dev/null || true
+	@rm -rf dist build *.egg-info 2>/dev/null || true
+	
+	@if [ -d ".venv" ]; then \
+		printf "$(YELLOW)Удалить виртуальное окружение .venv? (y/n): $(NC)"; \
+		read choice; \
+		if [ "$$choice" = "y" ] || [ "$$choice" = "Y" ]; then \
+			rm -rf .venv; \
+			printf "$(GREEN)✓ Виртуальное окружение удалено$(NC)\n"; \
+		fi; \
+	fi
+	
+	@if command -v $(UV) > /dev/null; then \
+		printf "$(YELLOW)Очистить кэш uv? (y/n): $(NC)"; \
+		read choice; \
+		if [ "$$choice" = "y" ] || [ "$$choice" = "Y" ]; then \
+			$(UV) cache clean; \
+			printf "$(GREEN)✓ Кэш uv очищен$(NC)\n"; \
+		fi; \
+	fi
+	
+	@printf "$(GREEN)✓ Очистка завершена!$(NC)\n"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+
+# ===== ПРОВЕРКИ КОДА =====
+lint: ## Проверить код с помощью ruff
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)🔍 ПРОВЕРКА КОДА$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@ruff check . --config pyproject.toml
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+
+format: ## Форматировать код с помощью ruff
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)✨ ФОРМАТИРОВАНИЕ КОДА$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@ruff format . --config pyproject.toml
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+
+format-imports: ## Отсортировать импорты
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)📋 СОРТИРОВКА ИМПОРТОВ$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@ruff check . --fix --select I001 --config pyproject.toml
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+
+quick-check: format-imports format ## Отсортировать импорты и отформатировать код
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(GREEN)✅ Код отформатирован и импорты отсортированы$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+
+# ===== DOCKER =====
+docker-build: ## Собрать Docker образ
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)🐳 СБОРКА DOCKER ОБРАЗА$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@docker build -t $(PACKAGE_NAME) .
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+
+docker-run: ## Запустить в Docker
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)🐳 ЗАПУСК В DOCKER$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@if [ ! -f $(ENV_FILE) ]; then \
+		echo "$(RED)❌ Файл $(ENV_FILE) не найден!$(NC)"; \
+		echo "$(YELLOW)Создайте его из $(ENV_EXAMPLE)$(NC)"; \
+		exit 1; \
+	fi
+	@docker run --env-file $(ENV_FILE) -v $(PWD)/logs:/app/logs -v $(PWD)/documents:/app/documents -v $(PWD)/temp:/app/temp --rm $(PACKAGE_NAME)
+
+docker-clean: ## Очистить Docker образы
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)🐳 ОЧИСТКА DOCKER$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@docker rmi $(PACKAGE_NAME) 2>/dev/null || true
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+
+docker-down: ## Остановить Docker контейнеры
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)🐳 ОСТАНОВКА КОНТЕЙНЕРОВ$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@docker-compose down 2>/dev/null || true
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+
+docker-logs: ## Показать логи Docker
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)🐳 ЛОГИ DOCKER$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@docker-compose logs -f 2>/dev/null || true
+
+docker-shell: ## Зайти в shell Docker контейнера
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)🐳 SHELL В КОНТЕЙНЕРЕ$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@docker run -it --rm --entrypoint /bin/bash $(PACKAGE_NAME)
+
+# ===== ВСПОМОГАТЕЛЬНЫЕ =====
+version: ## Показать версию пакета
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)📌 ВЕРСИЯ ПАКЕТА$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@python -c "from appraiser_photo_bot_max import __version__; print(f'Версия: {__version__}')" 2>/dev/null || echo "$(RED)❌ Не удалось получить версию$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+
+check: check-python-version ## Проверить систему
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@echo "$(YELLOW)🔧 ПРОВЕРКА СИСТЕМЫ$(NC)"
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+	@if command -v $(UV) > /dev/null; then \
+		echo "$(GREEN)✅ uv установлен: $$($(UV) --version)$(NC)"; \
+	else \
+		echo "$(YELLOW)⚠️ uv не установлен (установите: make uv-install)$(NC)"; \
+	fi
+	@if [ -d ".venv" ]; then \
+		echo "$(GREEN)✅ Виртуальное окружение найдено$(NC)"; \
+	else \
+		echo "$(YELLOW)⚠️ Виртуальное окружение не найдено (make venv)$(NC)"; \
+	fi
+	
+	@if [ -f $(ENV_FILE) ]; then \
+		if grep -q "MAX_BOT_TOKEN=" $(ENV_FILE) && ! grep -q "MAX_BOT_TOKEN=\s*$$" $(ENV_FILE); then \
+			echo "$(GREEN)✅ MAX_BOT_TOKEN настроен$(NC)"; \
+		else \
+			echo "$(YELLOW)⚠️ MAX_BOT_TOKEN не настроен в $(ENV_FILE)$(NC)"; \
+		fi; \
+	else \
+		echo "$(YELLOW)⚠️ Файл $(ENV_FILE) не найден (make setup-env)$(NC)"; \
+	fi
+	
+	@printf "$(CYAN)━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$(NC)\n"
+
+.DEFAULT_GOAL := help

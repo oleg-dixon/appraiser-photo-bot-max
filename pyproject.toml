@@ -1,0 +1,125 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "appraiser-photo-bot-max"
+dynamic = ["version"]
+authors = [
+    {name = "Oleg Diukaev", email = "olegdixon5973@gmail.com"},
+]
+description = "MAX messenger bot for creating Word documents with photo tables"
+readme = "README.md"
+requires-python = ">=3.12"
+license = {text = "MIT"}
+keywords = ["max", "messenger", "bot", "word", "document", "table", "photo", "image", "automation"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: End Users/Desktop",
+    "Topic :: Communications :: Chat",
+    "Topic :: Office/Business",
+    "Programming Language :: Python :: 3.12",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Framework :: AsyncIO",
+]
+
+dependencies = [
+    "maxapi==0.9.16",
+    "pillow==12.1.1",
+    "python-docx==1.2.0",
+    "python-dotenv==1.2.2",
+    "loguru==0.7.3",
+    "aiohttp==3.13.3",
+    "typing-extensions==4.15.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "uv>=0.4.0",
+    "ruff>=0.14.14",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "pytest-cov>=5.0.0",
+]
+
+[project.urls]
+"Homepage" = "https://github.com/oleg-dixon/appraiser-photo-bot-max"
+"Bug Reports" = "https://github.com/oleg-dixon/appraiser-photo-bot-max/issues"
+"Source" = "https://github.com/oleg-dixon/appraiser-photo-bot-max"
+"Documentation" = "https://github.com/oleg-dixon/appraiser-photo-bot-max#readme"
+
+[project.scripts]
+appraiser-photo-bot-max = "max_bot:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "appraiser_photo_bot_max.__init__.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["appraiser_photo_bot_max*", "handlers*"]
+
+[tool.setuptools.package-data]
+"appraiser_photo_bot_max" = ["py.typed"]
+"handlers" = ["py.typed"]
+
+[tool.setuptools]
+include-package-data = true
+
+# Настройки ruff (используется в make lint/format)
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+    "E",  # pycodestyle errors
+    "W",  # pycodestyle warnings
+    "F",  # pyflakes
+    "I",  # isort
+    "C",  # flake8-comprehensions
+    "B",  # flake8-bugbear
+    "UP", # pyupgrade
+    "ANN", # type annotations
+]
+ignore = [
+    "ANN101", # Missing type annotation for self in method
+    "ANN102", # Missing type annotation for cls in classmethod
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ANN"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+addopts = "-ra -q --strict-markers --cov=appraiser_photo_bot_max --cov-report=term-missing"
+testpaths = [
+    "tests",
+]
+asyncio_mode = "auto"
+python_files = "test_*.py"
+python_classes = "Test*"
+python_functions = "test_*"
+
+[tool.coverage.run]
+source = ["appraiser_photo_bot_max", "handlers"]
+omit = ["*/test_*", "*/__init__.py"]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "if self.debug:",
+    "if __name__ == .__main__.:",
+    "raise AssertionError",
+    "raise NotImplementedError",
+    "return NotImplemented",
+]
